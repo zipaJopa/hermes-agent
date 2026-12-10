@@ -1,0 +1,51 @@
+name: verify-baileys
+on:
+  push:
+    branches: [ci-verify-baileys]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [baseline-rc13, bump-7.2.0]
+    defaults:
+      run:
+        working-directory: scripts/whatsapp-bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Versions
+        run: node -v && npm -v
+      - name: Resolve lockfile for 7.2.0 (14-day cooldown lifted, resolved as of the 7.2.0 publish time)
+        if: matrix.target == 'bump-7.2.0'
+        run: |
+          npm install @whiskeysockets/baileys@7.2.0 --save-exact --package-lock-only --ignore-scripts --no-audit --no-fund --min-release-age=0 --before=2026-12-09T01:40:00Z
+          git diff --stat
+      - name: Upload manifest and lockfile
+        if: matrix.target == 'bump-7.2.0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lock
+          path: |
+            scripts/whatsapp-bridge/package.json
+            scripts/whatsapp-bridge/package-lock.json
+      - name: Install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Installed versions
+        run: npm ls --depth=0 && npm ls @whiskeysockets/baileys protococktail baileys-core libsignal
+      - name: Bridge node tests
+        run: node --test *.test.mjs 2>&1 | tee /tmp/test.log; exit ${PIPESTATUS[0]}
+      - name: Audit
+        if: always()
+        run: npm audit --omit=dev 2>&1 | tee /tmp/audit.log || true
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.target }}
+          path: |
+            /tmp/test.log
+            /tmp/audit.log
