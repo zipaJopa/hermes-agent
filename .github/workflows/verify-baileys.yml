@@ -36,6 +36,9 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Installed versions
         run: npm ls --depth=0 && npm ls @whiskeysockets/baileys protococktail baileys-core libsignal
+      - name: Probe libsignal error wording
+        if: matrix.target == 'bump-7.2.0'
+        run: node probe.mjs 2>&1 | tee /tmp/probe.log
       - name: Bridge node tests
         run: node --test *.test.mjs 2>&1 | tee /tmp/test.log; exit ${PIPESTATUS[0]}
       - name: Audit
@@ -49,3 +52,4 @@ jobs:
           path: |
             /tmp/test.log
             /tmp/audit.log
+            /tmp/probe.log
