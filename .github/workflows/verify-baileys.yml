@@ -1,0 +1,29 @@
+name: verify-baileys
+on:
+  push:
+    branches: [ci-verify-baileys-v2]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scripts/whatsapp-bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node -v && npm -v
+      - name: Install (same command as just js-install-whatsapp-bridge)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Installed versions
+        run: npm ls --depth=0 && npm ls @whiskeysockets/baileys protococktail baileys-core libsignal
+      - name: Bridge node tests (same command as just test-whatsapp-bridge)
+        run: cd ../.. && node --test scripts/whatsapp-bridge/*.test.mjs 2>&1 | tee /tmp/test.log; exit ${PIPESTATUS[0]}
+      - name: Audit
+        if: always()
+        run: npm audit 2>&1 | tee /tmp/audit.log || true
+      - name: Lockfile is reproducible from the manifest
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --min-release-age=0 --before=2026-12-09T01:40:00Z
+          git diff --exit-code -- package-lock.json package.json && echo "lock unchanged"
